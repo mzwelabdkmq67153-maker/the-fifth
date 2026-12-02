@@ -290,7 +290,11 @@ function playOut() {
       const cell = AI.bestPlace(s, s.cur);
       if (cell != null) done = E.place(s, cell, AI.bestSpirit(s, s.cur)).ok;
     }
-    if (!done) break;
+    if (!done) {
+      const et = E.endTurn(s);
+      if (!et.ok) break;
+      continue;
+    }
     E.endTurn(s);
   }
   return s;

@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div class="app">
@@ -52,6 +52,7 @@
 
   <div class="panel hidden" id="panel">
     <div class="panel__head">
+      <img class="panel__face" id="panelFace" alt="">
       <span class="panel__title" id="panelName">推手</span>
       <span class="panel__cost" id="panelCost">3 灵</span>
     </div>
@@ -90,8 +91,12 @@
       <span>对手随机构筑</span>
     </label>
 
-    <button class="btn btn--start" id="startBtn" disabled>开始对局</button>
     <p class="setup__foot">手机端竖屏 · 单局约 10 回合</p>
+  </div>
+
+  <div class="draftbar">
+    <div class="draft" id="draftSlots"></div>
+    <button class="btn btn--start" id="startBtn" disabled>开始对局</button>
   </div>
 </div>
 
@@ -106,9 +111,9 @@
   </div>
 </div>
 
-<script src="js/spirits.js?v=3"></script>
-<script src="js/engine.js?v=3"></script>
-<script src="js/ai.js?v=3"></script>
-<script src="js/ui.js?v=3"></script>
+<script src="js/spirits.js?v=4"></script>
+<script src="js/engine.js?v=4"></script>
+<script src="js/ai.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
 </body>
 </html>

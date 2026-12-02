@@ -24,7 +24,15 @@
       if (atk) return { type: 'attack', skill: atk };
     }
 
-    return { type: 'place', place: bestPlace(state, p), spirit: bestSpirit(state, p) };
+    var place = bestPlace(state, p), sp = bestSpirit(state, p);
+    if (place != null && sp) return { type: 'place', place: place, spirit: sp };
+
+    // 子库已空：只能攻击，否则这回合无事可做
+    if (canAttack) {
+      var any = pickAttack(state, p);
+      if (any) return { type: 'attack', skill: any };
+    }
+    return { type: 'skip' };
   }
 
   function findWin(state, p) {

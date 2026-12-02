@@ -25,6 +25,8 @@
   var canvas, ctx, stage;
   var el = {};
 
+  function art(id) { return 'assets/spirits/' + id + '.webp'; }
+
   /* ---------- 特效 ---------- */
   var FX = { parts: [], rings: [], beams: [], on: false, last: 0 };
 
@@ -401,6 +403,8 @@
     el.panelStep = document.getElementById('panelStep');
     el.panelCancel = document.getElementById('panelCancel');
     el.panelGo = document.getElementById('panelGo');
+    el.panelFace = document.getElementById('panelFace');
+    el.draftSlots = document.getElementById('draftSlots');
     el.dock = document.querySelector('.dock');
     el.setup = document.getElementById('setup');
     el.picker = document.getElementById('picker');
@@ -466,13 +470,32 @@
       b.className = 'pcard';
       b.dataset.id = d.id;
       b.innerHTML =
-        '<span class="pcard__role">' + d.role + '</span>' +
-        '<span class="pcard__name">' + d.name + '</span>' +
-        '<span class="pcard__skill">' + d.active + ' · ' + d.cost + ' 灵</span>' +
-        '<span class="pcard__desc">' + d.passiveText + '</span>';
+        '<span class="pcard__pic"><img src="' + art(d.id) + '" alt="' + d.name + '" loading="lazy" decoding="async"></span>' +
+        '<span class="pcard__body">' +
+          '<span class="pcard__name">' + d.name + '</span>' +
+          '<span class="pcard__role">' + d.role + '</span>' +
+          '<span class="pcard__skill">' + d.active + ' · ' + d.cost + ' 灵</span>' +
+        '</span>' +
+        '<span class="pcard__no"></span>';
       b.onclick = function () { togglePick(d.id, b); };
       el.picker.appendChild(b);
     });
+    renderDraft();
+  }
+
+  function renderDraft() {
+    if (!el.draftSlots) return;
+    el.draftSlots.innerHTML = '';
+    for (var k = 0; k < 5; k++) {
+      var id = G.pick[k];
+      var box = document.createElement('span');
+      box.className = 'draft__slot' + (id ? ' is-on' : '');
+      if (id) {
+        box.innerHTML = '<img src="' + art(id) + '" alt="' + SPIRIT_MAP[id].name + '">';
+        box.title = SPIRIT_MAP[id].name;
+      }
+      el.draftSlots.appendChild(box);
+    }
   }
 
   function togglePick(id, node) {
@@ -481,10 +504,14 @@
     else if (G.pick.length < 5) G.pick.push(id);
     else { toast('最多选 5 种'); return; }
     Array.prototype.forEach.call(el.picker.children, function (c) {
-      c.classList.toggle('is-on', G.pick.indexOf(c.dataset.id) >= 0);
+      var idx = G.pick.indexOf(c.dataset.id);
+      c.classList.toggle('is-on', idx >= 0);
+      var no = c.querySelector('.pcard__no');
+      if (no) no.textContent = idx >= 0 ? (idx + 1) : '';
     });
     el.pickCount.textContent = G.pick.length + ' / 5';
     el.startBtn.disabled = G.pick.length !== 5;
+    renderDraft();
   }
 
   function randomPick() {
@@ -505,6 +532,7 @@
     G.toastTill = 0;
     el.setup.classList.add('hidden');
     el.over.classList.add('hidden');
+    window.scrollTo(0, 0);
     setTimeout(layout, 60);
     render();
     pump();
@@ -706,7 +734,7 @@
       if (G.mode === 'place' && pool <= 0) b.classList.add('is-off');
       if (G.mode === 'attack' && !st.usable) b.classList.add('is-off');
       b.innerHTML =
-        '<span class="slot__ch">' + d.name[0] + '</span>' +
+        '<span class="slot__ch"><img src="' + art(sp) + '" alt="' + d.name + '"></span>' +
         '<span class="slot__name">' + d.name + '</span>' +
         '<span class="slot__meta">' + pool + ' 枚 · ' + (G.mode === 'attack' ? st.cost : d.cost) + ' 灵</span>';
       b.onclick = function () { pickSlot(sp, pool, st); };
@@ -747,6 +775,7 @@
     el.panelName.textContent = d.name + ' · ' + d.active;
     el.panelCost.textContent = st.cost + ' 灵';
     el.panelDesc.textContent = d.activeText + '。' + d.passiveText;
+    if (el.panelFace) { el.panelFace.src = art(G.skill); el.panelFace.alt = d.name; }
     el.panelGuide.textContent = d.guide || '';
 
     var noTarget = d.target === 'none';
