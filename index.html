@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <div class="app">
@@ -146,6 +146,28 @@
   </div>
 </div>
 
+<div class="psheet hidden" id="rsheet" role="dialog" aria-modal="true">
+  <div class="psheet__card">
+    <button class="psheet__close" id="rsheetClose" aria-label="关闭">✕</button>
+    <div class="rsheet__head">
+      <span class="rsheet__name" id="rsheetName"></span>
+      <span class="rsheet__tag" id="rsheetTag"></span>
+    </div>
+    <div class="rsheet__faces" id="rsheetFaces"></div>
+    <div class="psheet__rows">
+      <div class="psheet__row">
+        <span class="psheet__tag">赢法</span>
+        <div><p id="rsheetPlan"></p></div>
+      </div>
+    </div>
+    <div class="rsheet__sub">关键连携</div>
+    <ul class="rsheet__keys" id="rsheetKeys"></ul>
+    <p class="psheet__tip">长按推荐搭配看阵容说明 · 点空白处关闭</p>
+    <p class="psheet__pick" id="rsheetState"></p>
+    <button class="psheet__act" id="rsheetAct">上阵这套</button>
+  </div>
+</div>
+
 <div class="screen screen--dark hidden" id="over">
   <div class="over__inner">
     <p class="over__type" id="overType">五连成立</p>
@@ -157,10 +179,10 @@
   </div>
 </div>
 
-<script src="js/spirits.js?v=8"></script>
-<script src="js/engine.js?v=8"></script>
-<script src="js/ai.js?v=8"></script>
-<script src="js/online.js?v=8"></script>
-<script src="js/ui.js?v=8"></script>
+<script src="js/spirits.js?v=9"></script>
+<script src="js/engine.js?v=9"></script>
+<script src="js/ai.js?v=9"></script>
+<script src="js/online.js?v=9"></script>
+<script src="js/ui.js?v=9"></script>
 </body>
 </html>

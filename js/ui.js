@@ -18,6 +18,7 @@
     modeKind: 'ai',
     pick: [],
     sheetId: null,
+    recoId: null,
     dpr: 1,
     size: 0,
     pad: 0,
@@ -444,6 +445,16 @@
     el.psheetPick = document.getElementById('psheetPick');
     el.psheetAct = document.getElementById('psheetAct');
 
+    el.rsheet = document.getElementById('rsheet');
+    el.rsheetClose = document.getElementById('rsheetClose');
+    el.rsheetName = document.getElementById('rsheetName');
+    el.rsheetTag = document.getElementById('rsheetTag');
+    el.rsheetFaces = document.getElementById('rsheetFaces');
+    el.rsheetPlan = document.getElementById('rsheetPlan');
+    el.rsheetKeys = document.getElementById('rsheetKeys');
+    el.rsheetState = document.getElementById('rsheetState');
+    el.rsheetAct = document.getElementById('rsheetAct');
+
     AI.init(Engine);
     buildPicker();
     buildReco();
@@ -466,7 +477,8 @@
         '<span class="reco__name">' + r.name + '<em>' + r.tag + '</em></span>' +
         '<span class="reco__faces">' + faces + '</span>' +
         '<span class="reco__note">' + r.note + '</span>';
-      b.onclick = function () { applyReco(r); };
+      b.onclick = function () { if (isLongPressEcho(b)) return; applyReco(r); };
+      bindLongPress(b, null, function () { openRecoSheet(r); });
       el.recoList.appendChild(b);
     });
   }
@@ -508,8 +520,20 @@
         updateSheetPick();
       };
       window.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' || e.keyCode === 27) closeSpiritSheet();
+        if (e.key === 'Escape' || e.keyCode === 27) { closeSpiritSheet(); closeRecoSheet(); }
       });
+    }
+    if (el.rsheet) {
+      el.rsheet.addEventListener('pointerdown', function (e) {
+        if (e.target === el.rsheet) closeRecoSheet();
+      });
+      el.rsheetClose.onclick = closeRecoSheet;
+      el.rsheetAct.onclick = function () {
+        var r = window.RECOMMENDED_MAP && window.RECOMMENDED_MAP[G.recoId];
+        if (!r) return;
+        closeRecoSheet();
+        applyReco(r);
+      };
     }
     el.moveBtn.onclick = function () { G.mode = 'move'; G.tip = '点相邻空点移动旅人'; render(); };
     el.skipBtn.onclick = function () { finishTurn(); };
@@ -702,12 +726,13 @@
     return !!(node && node._lpAt && (Date.now() - node._lpAt) < 420);
   }
 
-  function bindLongPress(node, id) {
-    node.dataset.pid = id;
+  function bindLongPress(node, id, onLong) {
+    node.dataset.pid = id || '';
+    var fire = onLong || function () { openSpiritSheet(id); };
     node.addEventListener('contextmenu', function (e) {
       e.preventDefault();
       node._lpAt = Date.now();
-      openSpiritSheet(id);
+      fire();
     });
     node.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -717,7 +742,7 @@
         lpTimer = 0;
         node._lpAt = Date.now();
         if (navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
-        openSpiritSheet(id);
+        fire();
       }, LP_DELAY);
     });
     node.addEventListener('pointermove', function (e) {
@@ -762,6 +787,31 @@
 
   function closeSpiritSheet() {
     if (el.psheet) el.psheet.classList.add('hidden');
+  }
+
+  /* ---------- 推荐阵容说明（长按） ---------- */
+  function openRecoSheet(r) {
+    if (!el.rsheet) return;
+    G.recoId = r.id;
+    el.rsheetName.textContent = r.name;
+    el.rsheetTag.textContent = r.tag;
+    el.rsheetFaces.innerHTML = r.spirits.map(function (id) {
+      return '<span class="rsheet__face"><img src="' + art(id) + '" alt="' + SPIRIT_MAP[id].name + '"><em>' + SPIRIT_MAP[id].name + '</em></span>';
+    }).join('');
+    el.rsheetPlan.textContent = r.plan || r.note;
+    el.rsheetKeys.innerHTML = (r.keys || []).map(function (x) {
+      return '<li><b>' + x.k + '</b><span>' + x.d + '</span></li>';
+    }).join('');
+    var same = r.spirits.every(function (id, i) { return G.pick[i] === id; }) && G.pick.length === 5;
+    el.rsheetState.textContent = same
+      ? '当前正在使用这套阵容'
+      : '当前阵容：' + (G.pick.length ? G.pick.map(function (id) { return SPIRIT_MAP[id].name; }).join(' · ') : '未选');
+    el.rsheetAct.textContent = same ? '重新上阵这套' : '上阵这套';
+    el.rsheet.classList.remove('hidden');
+  }
+
+  function closeRecoSheet() {
+    if (el.rsheet) el.rsheet.classList.add('hidden');
   }
 
   function togglePick(id, node) {
