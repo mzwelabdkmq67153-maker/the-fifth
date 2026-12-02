@@ -3,3 +3,4 @@ node_modules/
 .DS_Store
 Thumbs.db
 shot_*.png
+check*.png
