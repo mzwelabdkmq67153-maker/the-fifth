@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
+<meta name="theme-color" content="#0e0c0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>第五子 · The Fifth</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="bar bar--foe">
+    <div class="bar__who">
+      <span class="dot dot--foe"></span>
+      <span id="foeName">后手</span>
+      <span class="bar__sub" id="foeSub">子 10 · 灵 6</span>
+    </div>
+    <div class="bar__right" id="foeSkills"></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="board"></canvas>
+    <div class="banner hidden" id="banner"></div>
+  </main>
+
+  <section class="dock">
+    <div class="statusline">
+      <span id="turnLabel">轮到你</span>
+      <span class="mana" id="manaLabel">灵力 4</span>
+    </div>
+    <div class="slots" id="slotRow"></div>
+    <div class="actions">
+      <button class="btn btn--ghost hidden" id="moveBtn">移动旅人</button>
+      <button class="btn" id="endBtn">结束回合</button>
+    </div>
+    <p class="hint" id="hint">点击交叉点落子</p>
+  </section>
+
+</div>
+
+<div class="screen" id="setup">
+  <div class="setup__inner">
+    <h1 class="logo">第五子</h1>
+    <p class="logo__sub">THE FIFTH</p>
+    <p class="setup__lead">你带 5 种棋灵上场，每种只有 2 枚。<br>落下一枚子，就押上了它的技能。</p>
+
+    <div class="setup__mode">
+      <button class="chip is-on" data-mode="ai">对战 AI</button>
+      <button class="chip" data-mode="local">本地双人</button>
+    </div>
+
+    <div class="setup__head">
+      <span>选择 5 种棋灵</span>
+      <span class="count" id="pickCount">0 / 5</span>
+    </div>
+    <div class="picker" id="picker"></div>
+
+    <label class="switch">
+      <input type="checkbox" id="foeRandom" checked>
+      <span>对手随机构筑</span>
+    </label>
+
+    <button class="btn btn--start" id="startBtn" disabled>开始对局</button>
+    <p class="setup__foot">手机端竖屏 · 单局约 10 回合</p>
+  </div>
+</div>
+
+<div class="screen screen--dark hidden" id="over">
+  <div class="over__inner">
+    <p class="over__type" id="overType">五连成立</p>
+    <h2 class="over__title" id="overTitle">黑方胜</h2>
+    <p class="over__detail" id="overDetail"></p>
+    <div class="over__log" id="overLog"></div>
+    <button class="btn btn--start" id="againBtn">再来一局</button>
+    <button class="btn btn--ghost" id="backBtn">重选棋灵</button>
+  </div>
+</div>
+
+<script src="js/spirits.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
