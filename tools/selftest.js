@@ -301,6 +301,31 @@ function playOut() {
 }
 
 let five = 0, draw = 0, stuck = 0, errs = 0, firstWin = 0, turns = 0, skills = 0;
+
+/* ---- 四个方向的五连判定（含斜线）---- */
+(function () {
+  const sp5 = ['lishi', 'shushi', 'shoujiang', 'shuling', 'gongshou'];
+  const dirs = {
+    '横向': [[0, 7], [1, 7], [2, 7], [3, 7], [4, 7]],
+    '纵向': [[7, 0], [7, 1], [7, 2], [7, 3], [7, 4]],
+    '斜向↘': [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]],
+    '斜向↗': [[3, 7], [4, 6], [5, 5], [6, 4], [7, 3]]
+  };
+  Object.keys(dirs).forEach(function (name) {
+    const s = E.newGame({ first: 0, p0: ALL, p1: ALL });
+    s.turn = 2; s.cur = 0; s.acted = null;
+    let ended = false;
+    dirs[name].forEach(function (c, k) {
+      s.cur = 0; s.acted = null;
+      if (!E.place(s, E.ix(c[0], c[1]), sp5[k]).ok) return;
+      if (s.over) { ended = true; }
+      else { E.endTurn(s); s.cur = 0; }
+    });
+    ok(name + '五连判胜', s.over && !!s.result && s.result.type === 'five' && s.result.winner === 0,
+      s.result ? JSON.stringify(s.result) : '未判胜');
+  });
+})();
+
 const t0 = Date.now();
 for (let n = 0; n < 300; n++) {
   let s;

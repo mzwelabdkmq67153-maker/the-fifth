@@ -561,14 +561,14 @@
   function bestLine(s, owner) {
     var best = { len: 0, cells: [] };
     for (var l = 0; l < LINES.length; l++) {
-      var line = LINES[l], run = 0, prev = -1, start = 0;
+      var line = LINES[l], run = 0, prev = -1, prevK = -1, start = 0;
       for (var k = 0; k < line.length; k++) {
         var i = line[k];
         if (!ownerAt(s, i, owner)) continue;
-        var linked = prev >= 0 && (Math.abs(px(i) - px(prev)) + Math.abs(py(i) - py(prev)) === 1 || bridged(s, prev, i));
+        var linked = prevK >= 0 && (k === prevK + 1 || bridged(s, prev, i));
         if (!linked) { run = 0; start = k; }
         run++;
-        prev = i;
+        prev = i; prevK = k;
         if (run > best.len) {
           var from = k - run + 1, arr = [];
           for (var q = from; q <= k; q++) arr.push(line[q]);
