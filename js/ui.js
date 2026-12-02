@@ -506,9 +506,19 @@
         if (el.onlineBox) el.onlineBox.classList.toggle('hidden', !G.online);
         if (el.foeRandom) el.foeRandom.parentElement.classList.toggle('hidden', G.online);
         el.startBtn.textContent = G.online ? '准备' : '开始对局';
-        if (G.online) setOnlineStatus('建房后把 4 位房间码发给对手');
+        if (G.online) {
+          setOnlineStatus(onlineHint());
+          if (el.onlineUrl) el.onlineUrl.value = Online.defaultUrl();
+        }
       };
     });
+  }
+
+  function onlineHint() {
+    if (location.hostname.indexOf('github.io') >= 0) {
+      return '当前是静态托管页，没有常驻对战服：先在能联机的电脑上运行 node server/server.js，再在上面填对战服地址';
+    }
+    return '建房后把 4 位房间码发给对手';
   }
 
   function setOnlineStatus(text, kind) {
