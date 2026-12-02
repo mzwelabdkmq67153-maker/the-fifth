@@ -1,208 +1,323 @@
-/* 第五子 · 无头自测：跑 N 局 AI 互打，并逐个验证 12 个技能的落地效果
- * 用法：node tools/selftest.js
+/* 第五子 · 自测 v0.2
+ * node tools/selftest.js
  */
-global.window = global;
-require('../js/spirits.js');
-require('../js/engine.js');
-require('../js/ai.js');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
 
-const E = global.Engine;
-global.AI.init(E);
-const SPIRITS = global.SPIRITS.map(s => s.id);
+const root = path.join(__dirname, '..');
+const sandbox = { console, Math, JSON, Date, setTimeout, requestAnimationFrame() {} };
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+['js/spirits.js', 'js/engine.js', 'js/ai.js'].forEach((f) => {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+});
+const E = sandbox.Engine;
+const AI = sandbox.AI;
+AI.init(E);
 
-function pick5() {
-  const pool = SPIRITS.slice();
-  const out = [];
-  for (let i = 0; i < 5; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  return out;
+const ix = E.ix;
+let SID = 0;
+const ALL = sandbox.SPIRIT_IDS.slice();
+
+function C(owner, spirit, extra) {
+  return Object.assign({
+    sid: ++SID, owner, spirit, shadow: false, pending: false, shield: 0, muted: 0,
+    camo: 0, ghost: 0, stone: 0, noPush: 0, rot: 0, tax: 0, rotImmune: 0, used: false
+  }, extra || {});
 }
-
-function runGame(first) {
-  const s = E.newGame({ p0: pick5(), p1: pick5(), first });
-  let guard = 0, skills = 0, fails = [];
-  while (!s.over && guard++ < 120) {
-    if (s.phase === 'place' && E.totalLeft(s, s.cur) > 0) {
-      const pick = global.AI.choose(s);
-      if (pick.place == null) { fails.push('no place'); break; }
-      const r = E.place(s, pick.place, pick.spirit);
-      if (!r.ok) fails.push('place: ' + r.msg);
-    }
-    const sk = global.AI.maybeSkill(s, s.cur);
-    if (sk) {
-      const r = E.useSkill(s, sk.spirit, sk.chosen);
-      if (r.ok) skills++;
-      else if (!s.usedSkill) fails.push('skill: ' + r.msg);
-    }
-    const r2 = E.endTurn(s);
-    if (!r2.ok) { fails.push('end: ' + r2.msg); break; }
-  }
-  return { s, guard, skills, fails };
-}
-
-let stats = { five: 0, draw: 0, stall: 0, turns: 0, skills: 0, p0: 0, p1: 0, fails: [] };
-
-for (let g = 0; g < 300; g++) {
-  const res = runGame(g % 2);
-  if (!res.s.over) stats.stall++;
-  else if (res.s.result.type === 'five') {
-    stats.five++;
-    if (res.s.result.winner === 0) stats.p0++; else stats.p1++;
-  } else stats.draw++;
-  stats.turns += res.guard;
-  stats.skills += res.skills;
-  if (res.fails.length) stats.fails.push(res.fails.slice(0, 3));
-}
-
-console.log('=== 300 局 AI 互打 ===');
-console.log('五连结束:', stats.five, ' 僵局结束:', stats.draw, ' 未结束:', stats.stall);
-console.log('先手胜:', stats.p0, ' 后手胜:', stats.p1, ' 先手胜率:', (stats.p0 / Math.max(1, stats.five + stats.draw) * 100).toFixed(1) + '%');
-console.log('平均回合:', (stats.turns / 300).toFixed(1), ' 平均技能:', (stats.skills / 300).toFixed(1));
-console.log('异常:', stats.fails.length ? JSON.stringify(stats.fails.slice(0, 5)) : 'none');
-
-/* ---------- 技能单项验证 ---------- */
-function fresh(spirit) {
-  const s = E.newGame({ p0: [spirit, 'shushi', 'shuling', 'lishi', 'qishi'], p1: ['shushi', 'shuling', 'lishi', 'qishi', 'cike'], first: 0 });
+function put(s, i, owner, spirit, extra) { s.board[i] = C(owner, spirit, extra); return s.board[i]; }
+function fresh() {
+  const s = E.newGame({ first: 0, p0: ALL, p1: ALL });
   s.turn = 2;
+  s.cur = 0;
+  s.acted = null;
   s.players[0].mana = 10;
   s.players[1].mana = 10;
   return s;
 }
 
-function cell(s, i) { return s.board[i]; }
-function put(s, i, owner, spirit) {
-  s.board[i] = { sid: 1000 + i, owner, spirit, shadow: false, pending: false, shield: 0, muted: 0, camo: 0, rot: 0, tax: 0, used: false };
-  return s.board[i];
+let pass = 0, fail = 0;
+const fails = [];
+function ok(name, cond, info) {
+  if (cond) { pass++; console.log('  ✓ ' + name); }
+  else { fail++; fails.push(name + (info ? ' — ' + info : '')); console.log('  ✗ ' + name + (info ? ' — ' + info : '')); }
 }
 
-const checks = [];
-function ok(name, cond, extra) { checks.push({ name, cond: !!cond, extra }); }
+console.log('\n【单项技能】');
 
-// 1 推手
-{
-  const s = fresh('lishi');
-  s.players[0].mana = 10;
-  put(s, E.ix(4, 4), 1, 'cike');
-  put(s, E.ix(2, 2), 0, 'lishi');
-  const r = E.useSkill(s, 'lishi', [E.ix(4, 4), E.ix(4, 3)]);
-  ok('推手把敌子推开', r.ok && !cell(s, E.ix(4, 4)) && cell(s, E.ix(4, 3)) && cell(s, E.ix(4, 3)).owner === 1, r.msg);
-}
-// 2 牵引
-{
-  const s = fresh('shushi');
-  s.players[0].mana = 10;
-  put(s, E.ix(4, 4), 0, 'shushi');
-  const r = E.useSkill(s, 'shushi', [E.ix(4, 4), E.ix(5, 4)]);
-  ok('牵引移动己子', r.ok && !cell(s, E.ix(4, 4)) && cell(s, E.ix(5, 4)), r.msg);
-}
-// 3 封土 + 不可落
-{
-  const s = fresh('shoujiang');
-  s.players[0].mana = 10;
-  put(s, E.ix(2, 2), 0, 'shoujiang');
-  const t = E.ix(7, 7);
-  const r = E.useSkill(s, 'shoujiang', [t]);
-  ok('封土禁止落子', r.ok && E.sealed(t, s) && !E.canPlace(s, t), r.msg);
-}
-// 4 扎根护盾挡移除
-{
-  const s = fresh('shuling');
-  s.players[0].mana = 10;
-  const own = put(s, E.ix(4, 4), 0, 'shuling');
-  put(s, E.ix(9, 9), 0, 'shushi');
-  const r = E.useSkill(s, 'shuling', [E.ix(4, 4)]);
-  ok('扎根给护盾', r.ok && own.shield > 0, r.msg);
-}
-// 5 断链
-{
-  const s = fresh('cike');
-  s.players[0].mana = 10;
-  put(s, E.ix(3, 3), 0, 'cike');
-  [E.ix(4, 4), E.ix(5, 5), E.ix(6, 6)].forEach(i => put(s, i, 1, 'shushi'));
-  const t = E.ix(5, 5);
-  const r = E.useSkill(s, 'cike', [t]);
-  ok('断链移除最长线中的子', r.ok && !cell(s, t), r.msg);
-}
-// 6 蚀骨延迟移除
-{
-  const s = fresh('dushi');
-  s.players[0].mana = 10;
-  put(s, E.ix(3, 3), 0, 'dushi');
-  const t = E.ix(6, 6);
-  const enemy = put(s, t, 1, 'shushi');
-  const r = E.useSkill(s, 'dushi', [t]);
-  let gone = false;
-  for (let k = 0; k < 10 && !gone; k++) {
-    E.endTurn(s);
-    if (s.phase === 'place') {
-      if (E.totalLeft(s, s.cur) > 0) { const p = global.AI.choose(s); if (p.place != null) E.place(s, p.place, p.spirit); }
-      E.endTurn(s);
-    }
-    gone = !cell(s, t);
-  }
-  ok('蚀骨两回合后移除', r.ok && gone, 'rot=' + (enemy.rot || 0));
-}
-// 7 跳桥成五
-{
-  const s = fresh('gongshou');
-  [E.ix(2, 3), E.ix(3, 3), E.ix(4, 3), E.ix(6, 3), E.ix(7, 3)].forEach(i => put(s, i, 0, 'shushi'));
-  put(s, E.ix(5, 6), 0, 'gongshou');
-  const before = E.bestLine(s, 0).len;
-  const r = E.useSkill(s, 'gongshou', [E.ix(4, 3), E.ix(6, 3)]);
-  const after = E.bestLine(s, 0).len;
-  ok('跳桥把断开的五连接起来', before === 3 && after === 5, before + '->' + after);
-}
-// 8 镜像影子不成线
-{
-  const s = fresh('huashi');
-  s.players[0].mana = 10;
-  put(s, E.ix(2, 2), 0, 'huashi');
-  const r = E.useSkill(s, 'huashi', [E.ix(12, 12)]);
-  ok('镜像生成不连线的影子', r.ok && cell(s, E.ix(12, 12)) && cell(s, E.ix(12, 12)).shadow, r.msg);
-}
-// 9 双生额外落子
-{
-  const s = fresh('shuangzi');
-  s.players[0].mana = 10;
-  put(s, E.ix(1, 1), 0, 'shuangzi');
+/* 1 力士 推手 */
+(function () {
+  const s = fresh();
+  put(s, ix(5, 5), 0, 'lishi');
+  put(s, ix(7, 7), 1, 'shushi');
+  const r = E.useSkill(s, 'lishi', [ix(7, 7), ix(8, 7)]);
+  ok('力士·推手', r.ok && s.board[ix(8, 7)] && !s.board[ix(7, 7)], r.msg);
+})();
+
+/* 2 术士 牵引 */
+(function () {
+  const s = fresh();
+  put(s, ix(3, 3), 0, 'shushi');
+  const r = E.useSkill(s, 'shushi', [ix(3, 3), ix(4, 3)]);
+  ok('术士·牵引', r.ok && s.board[ix(4, 3)] && !s.board[ix(3, 3)], r.msg);
+})();
+
+/* 3 守将 封土 */
+(function () {
+  const s = fresh();
+  put(s, ix(1, 1), 0, 'shoujiang');
+  const r = E.useSkill(s, 'shoujiang', [ix(5, 5)]);
+  ok('守将·封土', r.ok && E.sealed(ix(5, 5), s) && !E.canPlace(s, ix(5, 5)), r.msg);
+})();
+
+/* 4 树灵 扎根 */
+(function () {
+  const s = fresh();
+  const c = put(s, ix(2, 2), 0, 'shuling');
+  const r = E.useSkill(s, 'shuling', [ix(2, 2)]);
+  ok('树灵·扎根', r.ok && c.shield === 3, r.msg);
+})();
+
+/* 5 弓手 跳桥 */
+(function () {
+  const s = fresh();
+  put(s, ix(1, 1), 0, 'gongshou');
+  put(s, ix(4, 1), 0, 'shushi');
+  const r = E.useSkill(s, 'gongshou', [ix(1, 1), ix(4, 1)]);
+  ok('弓手·跳桥', r.ok && s.bridges.length === 1, r.msg);
+})();
+
+/* 6 画师 镜像 */
+(function () {
+  const s = fresh();
+  put(s, ix(1, 1), 0, 'huashi');
+  const r = E.useSkill(s, 'huashi', []);
+  const c = s.board[ix(7, 7)];
+  ok('画师·镜像', r.ok && c && c.shadow === true, r.msg);
+})();
+
+/* 7 刺客 断链 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'cike');
+  [1, 2, 3, 4].forEach((x) => put(s, ix(x, 1), 1, 'shushi'));
+  const before = E.bestLine(s, 1).len;
+  const r = E.useSkill(s, 'cike', [ix(2, 1)]);
+  const after = E.bestLine(s, 1).len;
+  ok('刺客·断链', r.ok && before === 4 && after < 4, 'before ' + before + ' after ' + after + ' ' + r.msg);
+})();
+
+/* 8 毒士 蚀骨 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'dushi');
+  const c = put(s, ix(6, 6), 1, 'shushi');
+  const r = E.useSkill(s, 'dushi', [ix(6, 6)]);
+  ok('毒士·蚀骨', r.ok && c.rot === 4, r.msg);
+})();
+
+/* 9 双子 双生 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'shuangzi');
   const r = E.useSkill(s, 'shuangzi', []);
-  ok('双生开启额外落子', r.ok && s.extraDrop === true, r.msg);
-}
-// 10 换位
-{
-  const s = fresh('lvren');
-  s.players[0].mana = 10;
-  put(s, E.ix(2, 2), 0, 'lvren');
-  put(s, E.ix(9, 9), 0, 'shushi');
-  const r = E.useSkill(s, 'lvren', [E.ix(2, 2), E.ix(9, 9)]);
-  ok('换位交换两枚己子', r.ok && cell(s, E.ix(2, 2)).spirit === 'shushi' && cell(s, E.ix(9, 9)).spirit === 'lvren', r.msg);
-}
-// 11 观星
-{
-  const s = fresh('xianzhi');
-  s.players[0].mana = 10;
-  put(s, E.ix(2, 2), 0, 'xianzhi');
+  const flagged = r.ok && s.extraDrop;
+  const r2 = E.place(s, ix(5, 5), 'shushi');
+  ok('双子·双生（换额外落子）', flagged && r2.ok, r.msg + ' / ' + r2.msg);
+})();
+
+/* 10 旅人 换位 */
+(function () {
+  const s = fresh();
+  put(s, ix(2, 2), 0, 'lvren');
+  put(s, ix(5, 5), 0, 'shushi');
+  const r = E.useSkill(s, 'lvren', [ix(2, 2), ix(5, 5)]);
+  ok('旅人·换位', r.ok && s.board[ix(2, 2)].spirit === 'shushi' && s.board[ix(5, 5)].spirit === 'lvren', r.msg);
+})();
+
+/* 11 先知 观星 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'xianzhi');
   const r = E.useSkill(s, 'xianzhi', []);
-  ok('观星公开对方棋灵', r.ok && Object.keys(s.players[0].revealed).length >= 5, r.msg);
-}
-// 12 定式预置转正
-{
-  const s = fresh('qishi');
-  put(s, E.ix(2, 2), 0, 'qishi');
-  const t = E.ix(10, 10);
-  const r = E.useSkill(s, 'qishi', [t]);
-  ok('定式写下预置', r.ok && !!s.preloads[t], r.msg);
+  const all = s.players[1].spirits.every((x) => s.players[0].revealed[x]);
+  ok('先知·观星', r.ok && all, r.msg);
+})();
+
+/* 12 棋士 定式 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'qishi');
+  const before = s.players[0].pool['qishi'];
+  const r = E.useSkill(s, 'qishi', [ix(6, 6)]);
+  ok('棋士·定式预置', r.ok && s.preloads[ix(6, 6)] && s.players[0].pool['qishi'] === before - 1, r.msg);
+})();
+
+/* 13 铁卫 壁垒 */
+(function () {
+  const s = fresh();
+  const c = put(s, ix(4, 4), 0, 'tiewei');
+  const r = E.useSkill(s, 'tiewei', [ix(4, 4)]);
+  ok('铁卫·壁垒', r.ok && c.shield === 3, r.msg);
+})();
+
+/* 14 影行者 潜行 */
+(function () {
+  const s = fresh();
+  put(s, ix(5, 5), 0, 'yingxing');
+  put(s, ix(6, 5), 1, 'shushi');
+  const r = E.useSkill(s, 'yingxing', [ix(7, 5)]);
+  ok('影行者·潜行（越过阻挡）', r.ok && s.board[ix(7, 5)] && !s.board[ix(5, 5)], r.msg);
+})();
+
+/* 15 医师 续命 */
+(function () {
+  const s = fresh();
+  const c = put(s, ix(3, 3), 0, 'yishi', { rot: 4 });
+  const r = E.useSkill(s, 'yishi', [ix(3, 3)]);
+  ok('医师·续命', r.ok && c.rot === 0, r.msg);
+})();
+
+/* 16 铸剑师 淬火 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'zhujian');
+  const r = E.useSkill(s, 'zhujian', []);
+  s.turn = 3; s.cur = 0; s.acted = null;
+  const p = E.place(s, ix(5, 5), 'shushi');
+  const c = s.board[ix(5, 5)];
+  ok('铸剑师·淬火', r.ok && p.ok && c && c.shield === 3 && c.noPush === 2, r.msg + ' / ' + p.msg);
+})();
+
+/* 17 换形师 错位 */
+(function () {
+  const s = fresh();
+  put(s, ix(4, 4), 0, 'huanxing');
+  put(s, ix(5, 4), 1, 'shushi');
+  const r = E.useSkill(s, 'huanxing', [ix(4, 4), ix(5, 4)]);
+  ok('换形师·错位', r.ok && s.board[ix(4, 4)].owner === 1 && s.board[ix(5, 4)].owner === 0, r.msg);
+})();
+
+/* 18 石像 石化 */
+(function () {
+  const s = fresh();
+  const c = put(s, ix(2, 2), 0, 'shixiang');
+  const r = E.useSkill(s, 'shixiang', [ix(2, 2)]);
+  ok('石像·石化', r.ok && c.stone === 3, r.msg);
+})();
+
+/* 19 镜灵 折光 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'jingling');
+  put(s, ix(2, 2), 1, 'shushi');
+  put(s, ix(3, 3), 1, 'cike');
+  const r = E.useSkill(s, 'jingling', [ix(2, 2), ix(3, 3)]);
+  ok('镜灵·折光', r.ok && s.board[ix(2, 2)].spirit === 'cike' && s.board[ix(3, 3)].spirit === 'shushi', r.msg);
+})();
+
+/* 20 猎手 标记 */
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'lieshou');
+  put(s, ix(5, 5), 1, 'shushi');
+  const r = E.useSkill(s, 'lieshou', [ix(5, 5)]);
+  ok('猎手·标记', r.ok && E.marked(ix(6, 6), s) && !E.canPlace(s, ix(6, 6)), r.msg);
+})();
+
+console.log('\n【行动互斥】');
+
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'shoujiang');
+  const p = E.place(s, ix(5, 5), 'shushi');
+  const r = E.useSkill(s, 'shoujiang', [ix(6, 6)]);
+  ok('落子后不可攻击', p.ok && !r.ok, r.msg);
+})();
+
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'shoujiang');
+  const a = E.useSkill(s, 'shoujiang', [ix(6, 6)]);
+  const r = E.place(s, ix(5, 5), 'shushi');
+  ok('攻击后不可落子', a.ok && !r.ok, r.msg);
+})();
+
+(function () {
+  const s = E.newGame({ first: 0, p0: ['shoujiang'], p1: ['shushi'] });
+  put(s, ix(9, 9), 0, 'shoujiang');
+  const r = E.useSkill(s, 'shoujiang', [ix(6, 6)]);
+  ok('先手首回合禁攻击', !r.ok, r.msg);
+})();
+
+(function () {
+  const s = fresh();
+  put(s, ix(9, 9), 0, 'shoujiang');
+  put(s, ix(9, 8), 0, 'shoujiang');
+  E.useSkill(s, 'shoujiang', [ix(6, 6)]);
+  const again = E.useSkill(s, 'shoujiang', [ix(7, 7)]);
+  ok('每回合只能攻击一次', !again.ok, again.msg);
+})();
+
+(function () {
+  const s = fresh();
+  E.place(s, ix(5, 5), 'shushi');
+  const again = E.place(s, ix(6, 6), 'shushi');
+  ok('落子后回合立即结束', !again.ok, again.msg);
+})();
+
+console.log('\n【AI 对局 300 局】');
+
+const PA = ['shushi', 'shuling', 'lishi', 'gongshou', 'cike'];
+const PB = ['dushi', 'shoujiang', 'lvren', 'huanxing', 'lieshou'];
+
+function playOut() {
+  const s = E.newGame({ first: Math.random() < 0.5 ? 0 : 1, p0: PA, p1: PB });
   let guard = 0;
-  while (s.preloads[t] && guard++ < 8) {
-    s.phase = 'skill';
-    s.usedSkill = true;
-    E.endTurn(s); // 双方都空过，只推进回合
+  while (!s.over && guard++ < 220) {
+    const d = AI.decide(s);
+    let done = false;
+    if (d.type === 'attack' && d.skill) {
+      done = E.useSkill(s, d.skill.spirit, d.skill.chosen).ok;
+    }
+    if (!done) {
+      const sp = d.spirit || AI.bestSpirit(s, s.cur);
+      const cell = d.place != null ? d.place : AI.bestPlace(s, s.cur);
+      if (cell != null && sp) done = E.place(s, cell, sp).ok;
+    }
+    if (!done) {
+      const cell = AI.bestPlace(s, s.cur);
+      if (cell != null) done = E.place(s, cell, AI.bestSpirit(s, s.cur)).ok;
+    }
+    if (!done) break;
+    E.endTurn(s);
   }
-  ok('定式延迟落子', !!cell(s, t), 'turn=' + s.turn);
+  return s;
 }
 
-console.log('\n=== 技能单项 ===');
-let bad = 0;
-checks.forEach(c => { if (!c.cond) bad++; console.log((c.cond ? 'OK   ' : 'FAIL ') + c.name + (c.extra ? '  (' + c.extra + ')' : '')); });
-console.log('技能检查:', checks.length - bad + '/' + checks.length);
+let five = 0, draw = 0, stuck = 0, errs = 0, firstWin = 0, turns = 0, skills = 0;
+const t0 = Date.now();
+for (let n = 0; n < 300; n++) {
+  let s;
+  try { s = playOut(); } catch (e) { errs++; console.log('异常：' + e.message); continue; }
+  if (!s.over) stuck++;
+  else if (s.result.type === 'five') five++;
+  else draw++;
+  if (s.result && s.result.winner === s.first) firstWin++;
+  turns += s.turn;
+  let sk = 0;
+  for (let i = 0; i < s.board.length; i++) if (s.board[i] && s.board[i].used) sk++;
+  skills += sk;
+}
+const ms = Date.now() - t0;
 
-process.exitCode = (bad || stats.fails.length || stats.stall) ? 1 : 0;
+ok('300 局全部正常结束', stuck === 0 && errs === 0, 'stuck ' + stuck + ' err ' + errs);
+ok('五连占比 > 90%', five / 300 > 0.9, five + '/300');
+console.log('  五连 ' + five + ' · 僵局 ' + draw + ' · 先手胜率 ' + (firstWin / 300 * 100).toFixed(1) + '%');
+console.log('  平均回合 ' + (turns / 300).toFixed(1) + ' · 平均已用技能子 ' + (skills / 300).toFixed(1) + ' · 耗时 ' + ms + 'ms');
+
+console.log('\n========================================');
+console.log('通过 ' + pass + ' · 失败 ' + fail);
+if (fail) { fails.forEach((f) => console.log('  ! ' + f)); process.exitCode = 1; }
+else console.log('全部通过');

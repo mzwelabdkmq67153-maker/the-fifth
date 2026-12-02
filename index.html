@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <div class="app">
@@ -34,13 +34,37 @@
       <span id="turnLabel">轮到你</span>
       <span class="mana" id="manaLabel">灵力 4</span>
     </div>
+
+    <div class="actbar">
+      <button class="act" id="actPlace" data-act="place">落子<span class="act__sub">下一枚棋</span></button>
+      <button class="act" id="actAttack" data-act="attack">攻击<span class="act__sub">发动一条技能</span></button>
+    </div>
+
     <div class="slots" id="slotRow"></div>
+
     <div class="actions">
       <button class="btn btn--ghost hidden" id="moveBtn">移动旅人</button>
-      <button class="btn" id="endBtn">结束回合</button>
+      <button class="btn btn--ghost hidden" id="skipBtn">结束本回合</button>
     </div>
-    <p class="hint" id="hint">点击交叉点落子</p>
+
+    <p class="hint" id="hint">选择落子或攻击</p>
   </section>
+
+  <div class="panel hidden" id="panel">
+    <div class="panel__head">
+      <span class="panel__title" id="panelName">推手</span>
+      <span class="panel__cost" id="panelCost">3 灵</span>
+    </div>
+    <p class="panel__desc" id="panelDesc"></p>
+    <p class="panel__guide" id="panelGuide"></p>
+    <div class="panel__foot">
+      <span class="panel__step" id="panelStep"></span>
+      <span class="panel__btns">
+        <button class="panel__go hidden" id="panelGo">发动</button>
+        <button class="panel__cancel" id="panelCancel">取消</button>
+      </span>
+    </div>
+  </div>
 
 </div>
 
@@ -48,7 +72,7 @@
   <div class="setup__inner">
     <h1 class="logo">第五子</h1>
     <p class="logo__sub">THE FIFTH</p>
-    <p class="setup__lead">你带 5 种棋灵上场，每种只有 2 枚。<br>落下一枚子，就押上了它的技能。</p>
+    <p class="setup__lead">你带 5 种棋灵上场，每种只有 2 枚。<br>每回合只能落一子，或发动一次攻击。</p>
 
     <div class="setup__mode">
       <button class="chip is-on" data-mode="ai">对战 AI</button>
@@ -82,9 +106,9 @@
   </div>
 </div>
 
-<script src="js/spirits.js?v=1"></script>
-<script src="js/engine.js?v=1"></script>
-<script src="js/ai.js?v=1"></script>
-<script src="js/ui.js?v=1"></script>
+<script src="js/spirits.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/ai.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
 </body>
 </html>
