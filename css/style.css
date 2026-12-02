@@ -190,6 +190,7 @@ html, body {
   padding: max(24px, env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
 }
 .screen.hidden { display: none; }
+.hidden { display: none !important; }
 .screen--dark { background: radial-gradient(120% 80% at 50% 40%, #1a140e 0%, #080706 70%); }
 
 .setup__inner { width: 100%; max-width: 520px; }
