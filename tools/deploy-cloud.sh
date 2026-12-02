@@ -43,8 +43,11 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 node -v
 
-echo "== 3/5 注册 systemd 服务（开机自启 + 崩溃自拉起）"
+echo "== 3/5 注册后台服务（开机自启 + 崩溃自拉起）"
 NODE_BIN="$(command -v node)"
+HAS_SYSTEMD=1
+if ! command -v systemctl >/dev/null 2>&1 || [ "$(ps -p 1 -o comm= 2>/dev/null)" != "systemd" ]; then HAS_SYSTEMD=0; fi
+if [ "$HAS_SYSTEMD" = "1" ]; then
 $SUDO tee /etc/systemd/system/the-fifth.service >/dev/null <<EOF
 [Unit]
 Description=The Fifth room server
@@ -62,7 +65,12 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable --now the-fifth.service
+  $SUDO systemctl enable --now the-fifth.service
+else
+  echo "    当前环境没有 systemd（容器/沙箱），改用 nohup 后台运行"
+  pkill -f "server/server.js --port $PORT" 2>/dev/null || true
+  cd "$APPDIR" && nohup "$NODE_BIN" server/server.js --port "$PORT" > "$APPDIR/run.log" 2>&1 &
+fi
 
 echo "== 4/5 放行本机防火墙端口"
 if command -v ufw >/dev/null 2>&1; then $SUDO ufw allow "${PORT}/tcp" || true; fi
