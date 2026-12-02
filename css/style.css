@@ -563,6 +563,107 @@ body { --panel-max: min(calc(100% - 20px), 540px); }
   overflow: hidden;
 }
 
+/* ---------- 棋灵简介浮层（长按） ---------- */
+
+.psheet {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 5, 4, .7);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  animation: pfade .16s ease-out;
+}
+.psheet.hidden { display: none; }
+@keyframes pfade { from { opacity: 0; } to { opacity: 1; } }
+
+.psheet__card {
+  position: relative;
+  width: min(100%, 420px);
+  max-height: 88vh;
+  overflow: auto;
+  border: 1px solid rgba(226, 198, 132, .5);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1a1511, #100d0a);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, .72), inset 0 0 0 1px rgba(0, 0, 0, .45);
+  padding: 16px 16px calc(15px + env(safe-area-inset-bottom, 0px));
+  animation: pPop .2s cubic-bezier(.2, .9, .3, 1);
+}
+@keyframes pPop { from { transform: translateY(12px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.psheet__close {
+  position: absolute;
+  top: 11px; right: 11px;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 164, 92, .28);
+  background: rgba(255, 255, 255, .04);
+  color: var(--gold);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.psheet__head { display: flex; gap: 13px; align-items: center; padding-right: 36px; }
+.psheet__pic {
+  flex: 0 0 84px;
+  width: 84px; height: 84px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 198, 132, .45);
+  background: #0b0908;
+}
+.psheet__pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.psheet__id { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.psheet__name { font-size: 21px; font-weight: 600; letter-spacing: 2px; color: var(--text); }
+.psheet__role { font-size: 10px; letter-spacing: 2px; color: var(--gold); }
+.psheet__meta { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+
+.psheet__rows { display: flex; flex-direction: column; gap: 9px; margin-top: 15px; }
+.psheet__row {
+  display: flex;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(200, 164, 92, .16);
+}
+.psheet__tag {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--gold);
+  border: 1px solid rgba(200, 164, 92, .35);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.psheet__row > div { min-width: 0; }
+.psheet__row b { font-size: 13px; font-weight: 600; letter-spacing: .8px; color: var(--gold-soft); }
+.psheet__row p { margin: 4px 0 0; font-size: 11.5px; line-height: 1.62; color: #b6ab9b; }
+
+.psheet__pick { margin: 14px 0 0; font-size: 11px; color: var(--text-dim); }
+.psheet__act {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 198, 132, .6);
+  background: linear-gradient(180deg, #3a2d18, #241c12);
+  color: var(--gold-soft);
+  font-size: 13px;
+  letter-spacing: 1px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.psheet__act:disabled { opacity: .38; cursor: default; }
+.psheet__tip { margin: 10px 0 0; text-align: center; font-size: 10px; color: #6f665a; letter-spacing: .5px; }
+
 /* ---------- 已选草稿栏 ---------- */
 
 .draftbar {

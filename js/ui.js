@@ -17,6 +17,7 @@
     seat: 0,
     modeKind: 'ai',
     pick: [],
+    sheetId: null,
     dpr: 1,
     size: 0,
     pad: 0,
@@ -430,6 +431,19 @@
     el.createBtn = document.getElementById('createBtn');
     el.recoList = document.getElementById('recoList');
 
+    el.psheet = document.getElementById('psheet');
+    el.psheetClose = document.getElementById('psheetClose');
+    el.psheetPic = document.getElementById('psheetPic');
+    el.psheetName = document.getElementById('psheetName');
+    el.psheetRole = document.getElementById('psheetRole');
+    el.psheetMeta = document.getElementById('psheetMeta');
+    el.psheetPassive = document.getElementById('psheetPassive');
+    el.psheetPassiveText = document.getElementById('psheetPassiveText');
+    el.psheetActive = document.getElementById('psheetActive');
+    el.psheetActiveText = document.getElementById('psheetActiveText');
+    el.psheetPick = document.getElementById('psheetPick');
+    el.psheetAct = document.getElementById('psheetAct');
+
     AI.init(Engine);
     buildPicker();
     buildReco();
@@ -483,6 +497,20 @@
 
     el.actPlace.onclick = function () { setMode('place'); };
     el.actAttack.onclick = function () { setMode('attack'); };
+    if (el.psheet) {
+      el.psheet.addEventListener('pointerdown', function (e) {
+        if (e.target === el.psheet) closeSpiritSheet();
+      });
+      el.psheetClose.onclick = closeSpiritSheet;
+      el.psheetAct.onclick = function () {
+        if (!G.sheetId || el.psheetAct.disabled) return;
+        togglePick(G.sheetId, null);
+        updateSheetPick();
+      };
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' || e.keyCode === 27) closeSpiritSheet();
+      });
+    }
     el.moveBtn.onclick = function () { G.mode = 'move'; G.tip = '点相邻空点移动旅人'; render(); };
     el.skipBtn.onclick = function () { finishTurn(); };
     el.panelCancel.onclick = function () { G.skill = null; G.aim = []; G.mode = 'attack'; render(); };
@@ -639,7 +667,11 @@
           '<span class="pcard__skill">' + d.active + ' · ' + d.cost + ' 灵</span>' +
         '</span>' +
         '<span class="pcard__no"></span>';
-      b.onclick = function () { togglePick(d.id, b); };
+      b.onclick = function () {
+        if (isLongPressEcho(b)) return;
+        togglePick(d.id, b);
+      };
+      bindLongPress(b, d.id);
       el.picker.appendChild(b);
     });
     renderDraft();
@@ -655,9 +687,81 @@
       if (id) {
         box.innerHTML = '<img src="' + art(id) + '" alt="' + SPIRIT_MAP[id].name + '">';
         box.title = SPIRIT_MAP[id].name;
+        bindLongPress(box, id);
       }
       el.draftSlots.appendChild(box);
     }
+  }
+
+  /* ---------- 棋灵简介（长按 / 右键） ---------- */
+  var LP_DELAY = 480, LP_MOVE = 9;
+  var lpTimer = 0, lpX = 0, lpY = 0;
+  var TARGET_TEXT = { enemy: '敌方棋子', own: '己方棋子', empty: '空格', pair: '同线两枚己子', none: '无' };
+
+  function isLongPressEcho(node) {
+    return !!(node && node._lpAt && (Date.now() - node._lpAt) < 420);
+  }
+
+  function bindLongPress(node, id) {
+    node.dataset.pid = id;
+    node.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      node._lpAt = Date.now();
+      openSpiritSheet(id);
+    });
+    node.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
+      lpX = e.clientX; lpY = e.clientY;
+      lpTimer = setTimeout(function () {
+        lpTimer = 0;
+        node._lpAt = Date.now();
+        if (navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
+        openSpiritSheet(id);
+      }, LP_DELAY);
+    });
+    node.addEventListener('pointermove', function (e) {
+      if (!lpTimer) return;
+      if (Math.abs(e.clientX - lpX) > LP_MOVE || Math.abs(e.clientY - lpY) > LP_MOVE) {
+        clearTimeout(lpTimer); lpTimer = 0;
+      }
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      node.addEventListener(ev, function () {
+        if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
+      });
+    });
+  }
+
+  function openSpiritSheet(id) {
+    var d = SPIRIT_MAP[id];
+    if (!d || !el.psheet) return;
+    G.sheetId = d.id;
+    el.psheetPic.src = art(d.id);
+    el.psheetPic.alt = d.name;
+    el.psheetName.textContent = d.name;
+    el.psheetRole.textContent = d.role + ' · 主动 ' + d.cost + ' 灵';
+    el.psheetMeta.textContent = '印记「' + d.glyph + '」 · 攻击目标：' + (TARGET_TEXT[d.target] || '—');
+    el.psheetPassive.textContent = d.passive;
+    el.psheetPassiveText.textContent = d.passiveText;
+    el.psheetActive.textContent = d.active;
+    el.psheetActiveText.textContent = d.activeText;
+    updateSheetPick();
+    el.psheet.classList.remove('hidden');
+  }
+
+  function updateSheetPick() {
+    if (!el.psheetAct) return;
+    var id = G.sheetId, k = G.pick.indexOf(id), full = k < 0 && G.pick.length >= 5;
+    el.psheetPick.textContent = k >= 0
+      ? '已在你的阵容第 ' + (k + 1) + ' 位'
+      : (full ? '阵容已满 5 种，需先移出一位' : '尚未上阵');
+    el.psheetAct.textContent = k >= 0 ? '移出阵容' : '上阵';
+    el.psheetAct.disabled = full;
+  }
+
+  function closeSpiritSheet() {
+    if (el.psheet) el.psheet.classList.add('hidden');
   }
 
   function togglePick(id, node) {

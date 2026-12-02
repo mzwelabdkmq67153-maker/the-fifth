@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div class="app">
@@ -110,12 +110,39 @@
       <span>对手随机构筑</span>
     </label>
 
-    <p class="setup__foot">手机端竖屏 · 单局约 10 回合</p>
+    <p class="setup__foot">手机端竖屏 · 单局约 10 回合 · 长按棋灵可看简介</p>
   </div>
 
   <div class="draftbar">
     <div class="draft" id="draftSlots"></div>
     <button class="btn btn--start" id="startBtn" disabled>开始对局</button>
+  </div>
+</div>
+
+<div class="psheet hidden" id="psheet" role="dialog" aria-modal="true">
+  <div class="psheet__card">
+    <button class="psheet__close" id="psheetClose" aria-label="关闭">✕</button>
+    <div class="psheet__head">
+      <span class="psheet__pic"><img id="psheetPic" alt=""></span>
+      <div class="psheet__id">
+        <span class="psheet__name" id="psheetName"></span>
+        <span class="psheet__role" id="psheetRole"></span>
+        <span class="psheet__meta" id="psheetMeta"></span>
+      </div>
+    </div>
+    <div class="psheet__rows">
+      <div class="psheet__row">
+        <span class="psheet__tag">被动</span>
+        <div><b id="psheetPassive"></b><p id="psheetPassiveText"></p></div>
+      </div>
+      <div class="psheet__row">
+        <span class="psheet__tag">主动</span>
+        <div><b id="psheetActive"></b><p id="psheetActiveText"></p></div>
+      </div>
+    </div>
+    <p class="psheet__pick" id="psheetPick"></p>
+    <button class="psheet__act" id="psheetAct">上阵</button>
+    <p class="psheet__tip">长按棋灵卡查看简介 · 点空白处关闭</p>
   </div>
 </div>
 
@@ -130,10 +157,10 @@
   </div>
 </div>
 
-<script src="js/spirits.js?v=7"></script>
-<script src="js/engine.js?v=7"></script>
-<script src="js/ai.js?v=7"></script>
-<script src="js/online.js?v=7"></script>
-<script src="js/ui.js?v=7"></script>
+<script src="js/spirits.js?v=8"></script>
+<script src="js/engine.js?v=8"></script>
+<script src="js/ai.js?v=8"></script>
+<script src="js/online.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
 </body>
 </html>
