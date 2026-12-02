@@ -4,6 +4,11 @@
 
 纯前端，零依赖，手机浏览器直接玩。
 
+- 在线游玩：<https://mzwelabdkmq67153-maker.github.io/the-fifth/>
+- 仓库：<https://github.com/mzwelabdkmq67153-maker/the-fifth>
+
+> 手机上打开后可用浏览器菜单"添加到主屏幕"，竖屏全屏运行。
+
 ## 怎么玩
 
 1. **构筑**：从 12 种棋灵里选 5 种，每种固定 2 枚，共 10 枚子。
