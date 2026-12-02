@@ -665,7 +665,7 @@
     });
 
     var side = G.vsAI ? (s.cur === 0 ? '你' : '对手') : Engine.name(s.cur) + '方';
-    el.turnLabel.textContent = G.busy ? '对手正在行动' : (s.cur === s.first && s.turn === 0 ? side + '先行 · 首回合不可攻击' : side + '回合 ' + (Math.floor(s.turn / 2) + 1));
+    el.turnLabel.textContent = G.busy ? '对手正在行动' : (s.cur === s.first && s.turn === 0 ? side + '先行 · 首回合不可攻击' : side + '第 ' + (Math.floor(s.turn / 2) + 1) + ' 回合');
     var viewP = G.vsAI ? 0 : s.cur;
     el.manaLabel.textContent = '灵力 ' + s.players[viewP].mana + (G.vsAI && s.cur === 1 ? ' · 对手 ' + s.players[1].mana : '');
 
