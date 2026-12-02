@@ -13,6 +13,9 @@
     last: -1,
     busy: false,
     vsAI: true,
+    online: false,
+    seat: 0,
+    modeKind: 'ai',
     pick: [],
     dpr: 1,
     size: 0,
@@ -418,11 +421,56 @@
     el.overLog = document.getElementById('overLog');
     el.againBtn = document.getElementById('againBtn');
     el.backBtn = document.getElementById('backBtn');
+    el.modeChips = document.querySelectorAll('.setup__mode .chip');
+    el.onlineBox = document.getElementById('onlineBox');
+    el.onlineCode = document.getElementById('onlineCode');
+    el.onlineStatus = document.getElementById('onlineStatus');
+    el.onlineUrl = document.getElementById('onlineUrl');
+    el.joinBtn = document.getElementById('joinBtn');
+    el.createBtn = document.getElementById('createBtn');
+    el.recoList = document.getElementById('recoList');
 
     AI.init(Engine);
     buildPicker();
+    buildReco();
+    bindOnline();
     bind();
     layout();
+  }
+
+  function buildReco() {
+    if (!el.recoList || !window.RECOMMENDED) return;
+    el.recoList.innerHTML = '';
+    window.RECOMMENDED.forEach(function (r) {
+      var b = document.createElement('button');
+      b.className = 'reco__card';
+      b.dataset.id = r.id;
+      var faces = r.spirits.map(function (id) {
+        return '<img class="reco__face" src="' + art(id) + '" alt="' + SPIRIT_MAP[id].name + '">';
+      }).join('');
+      b.innerHTML =
+        '<span class="reco__name">' + r.name + '<em>' + r.tag + '</em></span>' +
+        '<span class="reco__faces">' + faces + '</span>' +
+        '<span class="reco__note">' + r.note + '</span>';
+      b.onclick = function () { applyReco(r); };
+      el.recoList.appendChild(b);
+    });
+  }
+
+  function applyReco(r) {
+    G.pick = r.spirits.slice();
+    Array.prototype.forEach.call(el.picker.children, function (c) {
+      var idx = G.pick.indexOf(c.dataset.id);
+      c.classList.toggle('is-on', idx >= 0);
+      var no = c.querySelector('.pcard__no');
+      if (no) no.textContent = idx >= 0 ? (idx + 1) : '';
+    });
+    if (el.pickCount) el.pickCount.textContent = G.pick.length + ' / 5';
+    if (el.startBtn) el.startBtn.disabled = G.pick.length !== 5;
+    renderDraft();
+    toast('已上阵「' + r.name + '」：' + r.tag);
+    var head = document.querySelector('.setup__head');
+    if (head) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function bind() {
@@ -441,16 +489,120 @@
     el.panelGo.onclick = function () { if (G.skill) fireSkill(); };
 
     el.startBtn.onclick = startGame;
-    el.againBtn.onclick = function () { el.over.classList.add('hidden'); startGame(); };
+    el.againBtn.onclick = function () {
+      el.over.classList.add('hidden');
+      if (G.online) { backToSetup(); return; }
+      startGame();
+    };
     el.backBtn.onclick = function () { el.over.classList.add('hidden'); el.setup.classList.remove('hidden'); };
 
-    document.querySelectorAll('.setup__mode .chip').forEach(function (c) {
+    Array.prototype.forEach.call(el.modeChips, function (c) {
       c.onclick = function () {
-        document.querySelectorAll('.setup__mode .chip').forEach(function (x) { x.classList.remove('is-on'); });
+        Array.prototype.forEach.call(el.modeChips, function (x) { x.classList.remove('is-on'); });
         c.classList.add('is-on');
-        G.vsAI = c.dataset.mode === 'ai';
+        G.modeKind = c.dataset.mode || 'ai';
+        G.vsAI = G.modeKind === 'ai';
+        G.online = G.modeKind === 'online';
+        if (el.onlineBox) el.onlineBox.classList.toggle('hidden', !G.online);
+        if (el.foeRandom) el.foeRandom.parentElement.classList.toggle('hidden', G.online);
+        el.startBtn.textContent = G.online ? '准备' : '开始对局';
+        if (G.online) setOnlineStatus('建房后把 4 位房间码发给对手');
       };
     });
+  }
+
+  function setOnlineStatus(text, kind) {
+    if (!el.onlineStatus) return;
+    el.onlineStatus.textContent = text || '';
+    el.onlineStatus.className = 'online__status' + (kind === 'warn' ? ' is-warn' : kind === 'ok' ? ' is-ok' : '');
+  }
+
+  function bindOnline() {
+    if (!window.Online) return;
+    Online.setHandlers({
+      onStatus: function (t, k) { setOnlineStatus(t, k); },
+      onErr: function (m) {
+        setOnlineStatus(m, 'warn');
+        toast(m);
+        window.__lastErr = m;
+        if (G.state && !G.state.over) {
+          G.busy = false; G.mode = 'idle'; G.sel = null; G.skill = null; G.aim = [];
+          render();
+        }
+      },
+      onJoined: function () {
+        if (el.onlineUrl) el.onlineUrl.value = Online.url();
+        el.startBtn.textContent = '准备';
+        el.startBtn.disabled = G.pick.length !== 5;
+      },
+      onPeer: function (on) {
+        if (!on) { setOnlineStatus('对手断线了，等对方重连回来', 'warn'); return; }
+        setOnlineStatus('对手已进房，各自选好 5 位棋灵后点「准备」', 'ok');
+      },
+      onReady: function (n) { setOnlineStatus('已就绪 ' + n + ' / 2', 'ok'); },
+      onStart: onlineStart,
+      onState: onlineState,
+      onClosed: function () {
+        if (G.state && !G.state.over) toast('与对战服的连接断开了');
+      }
+    });
+
+    if (el.onlineUrl) el.onlineUrl.value = Online.defaultUrl();
+    if (el.createBtn) el.createBtn.onclick = function () { Online.create(el.onlineUrl.value.trim()); };
+    if (el.joinBtn) el.joinBtn.onclick = function () { Online.join(el.onlineUrl.value.trim(), el.onlineCode.value); };
+    if (el.onlineCode) el.onlineCode.onkeydown = function (e) { if (e.key === 'Enter') el.joinBtn.click(); };
+  }
+
+  function onlineReady() {
+    if (G.pick.length !== 5) { toast('先选满 5 种棋灵'); return; }
+    if (!Online.isOnline()) { toast('先建房或输入房间码加入'); setOnlineStatus('还没连上对战服', 'warn'); return; }
+    Online.pick(G.pick.slice());
+    el.startBtn.disabled = true;
+    el.startBtn.textContent = '已就绪 · 等对手';
+    setOnlineStatus('你已就绪，等待对手…', 'ok');
+  }
+
+  function onlineStart(m) {
+    G.state = m.state;
+    G.seat = m.seat;
+    G.online = true;
+    G.vsAI = false;
+    G.mode = 'idle'; G.sel = null; G.skill = null; G.aim = []; G.busy = false; G.last = -1;
+    el.setup.classList.add('hidden');
+    el.over.classList.add('hidden');
+    window.scrollTo(0, 0);
+    setTimeout(layout, 60);
+    render();
+    toast(m.seat === 0 ? '你执金方' : '你执蓝方');
+  }
+
+  function onlineState(m) {
+    G.state = m.state;
+    G.seat = m.seat;
+    G.mode = 'idle'; G.sel = null; G.skill = null; G.aim = []; G.busy = false;
+    var last = m.last;
+    if (last && last.k === 'place') fxRing(last.i, last.seat === 0 ? '#dcc07a' : '#8fc7e8');
+    if (last && last.k === 'skill') fxFor(last.spirit, last.chosen || []);
+    G.last = -1;
+    render();
+    if (m.state.over) { setTimeout(showOver, 520); return; }
+    if (m.state.cur === G.seat && m.state.extraDrop) { G.mode = 'place'; G.tip = '双生：再落一子'; render(); }
+    if (m.state.cur === G.seat && m.state.freeMove) { G.tip = '旅人随行：可移动刚落的子，或结束本回合'; render(); }
+  }
+
+  function backToSetup() {
+    if (window.Online) Online.leave();
+    G.online = false;
+    G.modeKind = 'ai';
+    G.vsAI = true;
+    G.state = null;
+    G.seat = 0;
+    Array.prototype.forEach.call(el.modeChips, function (x) { x.classList.toggle('is-on', x.dataset.mode === 'ai'); });
+    if (el.onlineBox) el.onlineBox.classList.add('hidden');
+    el.startBtn.textContent = '开始对局';
+    el.startBtn.disabled = G.pick.length !== 5;
+    el.setup.classList.remove('hidden');
+    renderDraft();
   }
 
   function cellAt(e) {
@@ -524,9 +676,11 @@
   }
 
   function startGame() {
+    if (G.modeKind === 'online') { onlineReady(); return; }
     var foe = el.foeRandom.checked ? randomPick() : ['shushi','shuling','gongshou','cike','lishi'];
     var first = Math.random() < 0.5 ? 0 : 1;
     G.state = Engine.newGame({ first: first, p0: G.pick.slice(), p1: foe });
+    G.seat = 0;
     G.mode = 'idle';
     G.sel = null; G.skill = null; G.aim = []; G.last = -1; G.busy = false;
     G.toastTill = 0;
@@ -557,6 +711,12 @@
     if (!s || s.over || G.busy || i < 0) return;
     if (G.mode === 'place') {
       if (!G.sel) { toast('先在下方选一枚棋灵，再点棋盘落子'); return; }
+      if (G.online) {
+        Online.act({ a: 'place', i: i, spirit: G.sel });
+        G.busy = true; G.sel = null; G.mode = 'idle'; G.tip = '';
+        render();
+        return;
+      }
       var r = Engine.place(s, i, G.sel);
       if (!r.ok) { toast(r.msg); return; }
       G.last = i;
@@ -571,6 +731,12 @@
       if (G.aim.length >= stepsOf(G.skill)) fireSkill();
       else render();
     } else if (G.mode === 'move') {
+      if (G.online) {
+        Online.act({ a: 'move', i: i });
+        G.busy = true; G.mode = 'idle';
+        render();
+        return;
+      }
       var m = Engine.freeMove(s, i);
       if (!m.ok) { toast(m.msg); return; }
       G.mode = 'idle';
@@ -587,6 +753,13 @@
 
   function fireSkill() {
     var s = G.state, sp = G.skill, aim = G.aim;
+    if (G.online) {
+      if (!sp) return;
+      Online.act({ a: 'skill', spirit: sp, chosen: aim.slice() });
+      G.busy = true; G.skill = null; G.aim = []; G.mode = 'idle';
+      render();
+      return;
+    }
     var r = Engine.useSkill(s, sp, aim);
     if (!r.ok) { toast(r.msg); G.aim = []; render(); return; }
     fxFor(sp, aim);
@@ -615,6 +788,13 @@
 
   function finishTurn() {
     var s = G.state;
+    if (G.online) {
+      if (!s || s.over) return;
+      Online.act({ a: 'end' });
+      G.busy = true; G.mode = 'idle'; G.sel = null; G.skill = null; G.aim = [];
+      render();
+      return;
+    }
     if (!s || s.over) { if (s && s.over) showOver(); return; }
     var r = Engine.endTurn(s);
     if (!r.ok) { toast(r.msg); return; }
@@ -680,38 +860,44 @@
     if (!s) return;
     draw();
 
-    var foe = 1 - s.cur;
-    el.foeName.textContent = s.cur === 1 && G.vsAI ? '对手（' + Engine.name(foe) + '）' : Engine.name(foe);
+    var me = G.online ? G.seat : (G.vsAI ? 0 : s.cur);
+    var foe = 1 - me;
+    var myTurn = s.cur === me;
+
+    el.foeName.textContent = G.online ? '对手' : (G.vsAI ? '对手（' + Engine.name(foe) + '）' : Engine.name(foe));
     el.foeSub.textContent = '子 ' + Engine.totalLeft(s, foe) + ' · 灵 ' + s.players[foe].mana;
     el.foeSkills.innerHTML = '';
     s.players[foe].spirits.forEach(function (sp) {
       var tag = document.createElement('span');
-      var known = s.players[0].revealed[sp] || s.players[s.cur].revealed[sp];
+      var known = s.players[me].revealed[sp];
       tag.className = 'tag' + (known ? ' is-known' : '');
       tag.textContent = known ? SPIRIT_MAP[sp].name : '？';
       el.foeSkills.appendChild(tag);
     });
 
-    var side = G.vsAI ? (s.cur === 0 ? '你' : '对手') : Engine.name(s.cur) + '方';
-    el.turnLabel.textContent = G.busy ? '对手正在行动' : (s.cur === s.first && s.turn === 0 ? side + '先行 · 首回合不可攻击' : side + '第 ' + (Math.floor(s.turn / 2) + 1) + ' 回合');
-    var viewP = G.vsAI ? 0 : s.cur;
-    el.manaLabel.textContent = '灵力 ' + s.players[viewP].mana + (G.vsAI && s.cur === 1 ? ' · 对手 ' + s.players[1].mana : '');
+    var side = (G.vsAI || G.online) ? (myTurn ? '你' : '对手') : Engine.name(s.cur) + '方';
+    el.turnLabel.textContent = G.busy
+      ? '对手正在行动'
+      : (s.turn === 0 && s.cur === s.first ? side + '先行 · 首回合不可攻击' : side + '第 ' + (Math.floor(s.turn / 2) + 1) + ' 回合');
+    var viewP = me;
+    el.manaLabel.textContent = '灵力 ' + s.players[me].mana;
 
     var canPlace = (!s.acted || (s.acted === 'attack' && s.extraDrop)) && Engine.totalLeft(s, s.cur) > 0;
     var canAtk = !s.acted && !(s.turn === 0 && s.cur === s.first);
-    el.actPlace.classList.toggle('is-on', G.mode === 'place');
-    el.actAttack.classList.toggle('is-on', G.mode === 'attack');
-    el.actPlace.disabled = G.busy || !canPlace;
-    el.actAttack.disabled = G.busy || !canAtk;
+    var active = myTurn && !G.busy;
+    el.actPlace.classList.toggle('is-on', active && G.mode === 'place');
+    el.actAttack.classList.toggle('is-on', active && G.mode === 'attack');
+    el.actPlace.disabled = !active || !canPlace;
+    el.actAttack.disabled = !active || !canAtk;
 
-    el.moveBtn.classList.toggle('hidden', !(G.mode === 'move' && s.freeMove));
-    el.skipBtn.classList.toggle('hidden', !(G.mode === 'move' || (Engine.totalLeft(s, s.cur) <= 0 && !s.acted)));
+    el.moveBtn.classList.toggle('hidden', !(active && G.mode === 'move' && s.freeMove));
+    el.skipBtn.classList.toggle('hidden', !(active && (G.mode === 'move' || (Engine.totalLeft(s, s.cur) <= 0 && !s.acted))));
 
     renderSlots(s, viewP);
     renderPanel(s);
 
     if (Date.now() > G.toastTill) {
-      el.hint.textContent = G.busy ? '对手正在行动' : (G.tip || defaultTip(s));
+      el.hint.textContent = G.busy || !myTurn ? '等待对手行动…' : (G.tip || defaultTip(s));
     }
     el.hint.classList.toggle('is-warn', Date.now() <= G.toastTill);
   }
@@ -802,9 +988,10 @@
     var s = G.state;
     if (!s || !s.result) return;
     var res = s.result;
-    var meWin = res.winner === 0;
+    var me = G.online ? G.seat : (G.vsAI ? 0 : s.cur);
+    var meWin = res.winner === me;
     el.overType.textContent = res.type === 'five' ? '五连成立' : '子库耗尽 · 僵局判定';
-    el.overTitle.textContent = (G.vsAI ? (meWin ? '你胜' : '对手胜') : Engine.name(res.winner) + '方胜');
+    el.overTitle.textContent = ((G.vsAI || G.online) ? (meWin ? '你胜' : '对手胜') : Engine.name(res.winner) + '方胜');
     if (res.type === 'five') {
       el.overDetail.textContent = Engine.name(res.winner) + '方先连成五子，共 ' + (s.turn + 1) + ' 手。';
     } else {
@@ -816,6 +1003,8 @@
       p.textContent = l.msg;
       el.overLog.appendChild(p);
     });
+    el.againBtn.textContent = G.online ? '返回大厅' : '再来一局';
+    el.backBtn.textContent = '重选棋灵';
     el.over.classList.remove('hidden');
   }
 

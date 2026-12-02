@@ -8,3 +8,5 @@ final*.png
 
 assets/spirits/raw/
 shots/
+server/*.log
+server/*.log

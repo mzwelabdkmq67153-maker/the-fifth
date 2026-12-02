@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -78,6 +78,25 @@
     <div class="setup__mode">
       <button class="chip is-on" data-mode="ai">对战 AI</button>
       <button class="chip" data-mode="local">本地双人</button>
+      <button class="chip" data-mode="online">在线对战</button>
+    </div>
+
+    <div class="online hidden" id="onlineBox">
+      <div class="online__row">
+        <input class="online__code" id="onlineCode" maxlength="4" placeholder="房间码">
+        <button class="btn btn--mini" id="joinBtn">加入</button>
+        <button class="btn btn--mini btn--gold" id="createBtn">建房</button>
+      </div>
+      <p class="online__status" id="onlineStatus">建房后把 4 位房间码发给对手</p>
+      <details class="online__more">
+        <summary>对战服地址</summary>
+        <input class="online__url" id="onlineUrl" placeholder="ws://192.168.1.10:8080/ws">
+      </details>
+    </div>
+
+    <div class="reco">
+      <div class="reco__title">推荐搭配<span class="reco__hint">点一下直接上阵</span></div>
+      <div class="reco__list" id="recoList"></div>
     </div>
 
     <div class="setup__head">
@@ -111,9 +130,10 @@
   </div>
 </div>
 
-<script src="js/spirits.js?v=4"></script>
-<script src="js/engine.js?v=4"></script>
-<script src="js/ai.js?v=4"></script>
-<script src="js/ui.js?v=4"></script>
+<script src="js/spirits.js?v=5"></script>
+<script src="js/engine.js?v=5"></script>
+<script src="js/ai.js?v=5"></script>
+<script src="js/online.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
 </body>
 </html>

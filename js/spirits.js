@@ -111,4 +111,38 @@
   window.SPIRIT_MAP = {};
   S.forEach(function (x) { window.SPIRIT_MAP[x.id] = x; });
   window.SPIRIT_IDS = S.map(function (x) { return x.id; });
+
+  /* 推荐搭配：一句话打法 + 5 个棋灵 */
+  window.RECOMMENDED = [
+    {
+      id: 'swift',
+      name: '疾锋',
+      tag: '快攻 · 抢先成线',
+      note: '跳桥拉长、双生多落一枚，靠节奏压死对手；断链专门拆对手的连线子。',
+      spirits: ['gongshou', 'shuangzi', 'huashi', 'lishi', 'cike']
+    },
+    {
+      id: 'wall',
+      name: '铁壁',
+      tag: '防守 · 后手反打',
+      note: '封土与护盾拖时间，树灵扎根堆中线，医师补子，等对手露出断点再反打。',
+      spirits: ['shoujiang', 'tiewei', 'shuling', 'yishi', 'shixiang']
+    },
+    {
+      id: 'weave',
+      name: '织网',
+      tag: '操控 · 挪子断点',
+      note: '牵引、换位、换形把双方棋子重新摆位，专门制造对手连线的缺口。',
+      spirits: ['shushi', 'lvren', 'huanxing', 'yingxing', 'jingling']
+    },
+    {
+      id: 'press',
+      name: '压制',
+      tag: '信息 · 消耗',
+      note: '观星先看对手藏的牌，定式预埋要点，蚀骨与铸剑一点点削弱对手的棋子。',
+      spirits: ['xianzhi', 'qishi', 'dushi', 'lieshou', 'zhujian']
+    }
+  ];
+  window.RECOMMENDED_MAP = {};
+  window.RECOMMENDED.forEach(function (r) { window.RECOMMENDED_MAP[r.id] = r; });
 })();
